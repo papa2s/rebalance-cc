@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>포트폴리오 리밸런싱 계산기 (최종)</title>
+    <style>
+        /* CSS: 다크 모드, 콤팩트 구성 */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            padding: 20px;
+            background-color: #121212; 
+            color: #e0e0e0; 
+        }
+        .container { 
+            max-width: 900px; 
+            margin: auto; 
+            background: #1e1e1e; 
+            padding: 25px; 
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5);
+        }
+        h1 { 
+            color: #8c8cff; 
+            border-bottom: 3px solid #8c8cff; 
+            padding-bottom: 8px;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            border-radius: 2px;
+        }
+        h2 { 
+            color: #b0b0b0;
+            border-bottom: 1px solid #333; 
+            padding-bottom: 6px; 
+            margin-top: 25px;
+            margin-bottom: 12px;
+            font-size: 1.2em;
+        }
+        button { 
+            margin-top: 15px;
+            padding: 10px 20px; 
+            background-color: #00bcd4; 
+            color: white; 
+            border: none; 
+            border-radius: 6px;
+            cursor: pointer; 
+            font-size: 15px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3);
+        }
+        button:hover { 
+            background-color: #0097a7; 
+        }
+        #results-container { 
+            margin-top: 20px; 
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 10px;
+            border-radius: 6px;
+            overflow: hidden; 
+        }
+        th, td { 
+            border: 1px solid #333; 
+            padding: 10px;
+            text-align: right;
+            font-size: 13px;
+        }
+        th { 
+            background-color: #2c2c2c; 
+            text-align: center;
+            color: #f0f0f0;
+        }
+        td:first-child { 
+            text-align: left;
+        }
+        /* 입력 테이블 스타일 */
+        #input-table th { background-color: #333d47; } 
+        #input-table input[type="text"], #input-table input[type="number"] {
+            width: 95%;
+            padding: 6px;
+            border: 1px solid #555;
+            border-radius: 4px;
+            background-color: #2c2c2c;
+            color: #f0f0f0;
+            box-sizing: border-box;
+            text-align: right;
+            font-size: 13px;
+        }
+        #input-table input[name="ticker"] { text-align: left; }
+        /* 환율 버튼 그룹 스타일 */
+        .currency-controls button {
+            margin: 0;
+            padding: 8px 15px;
+            font-size: 13px;
+        }
+        .buy { color: #00d084; font-weight: bold; }
+        .sell { color: #ff6b6b; font-weight: bold; }
+        .neutral { color: #999; }
+        #total-value, #remaining-cash, #total-assets {
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 1.05em;
+            color: #ffffff; 
+        }
+        #total-assets {
+            color: #00bcd4; 
+            border-top: 1px solid #444;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>💸 포트폴리오 리밸런싱 계산기</h1>
+    <p>포트폴리오 종목 정보를 입력하고 계산 버튼을 누르세요. 목표 비중의 합은 100% (100)이어야 합니다.</p>
+
+    <h2>💱 환율 설정</h2>
+    <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 15px;">
+        <label for="exchangeRate" style="font-weight: bold; margin: 0; color: #b0b0b0; font-size: 0.95em;">
+            1 달러(USD) 당 원화(KRW) 환율:
+        </label>
+        <input type="number" id="exchangeRate" value="1350" min="1" style="width: 80px; padding: 6px; border-radius: 4px; border: 1px solid #555; background-color: #2c2c2c; color: #f0f0f0; font-size: 1em;">
+        
+        <div class="currency-controls" style="display: flex; gap: 10px;">
+            <button onclick="setCurrency('KRW')" style="background-color: #8c8cff;">원화(KRW)로 보기</button>
+            <button onclick="setCurrency('USD')" style="background-color: #00bcd4;">달러(USD)로 보기</button>
+        </div>
+    </div>
+
+    <h2>📝 포트폴리오 입력</h2>
+    <table id="input-table">
+        <thead>
+            <tr>
+                <th>티커</th>
+                <th>보유 수량 (정수)</th>
+                <th>목표 비중 (%)</th>
+                <th>현재 가격 ($)</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="portfolio-inputs">
+            <tr>
+                <td><input type="text" name="ticker" value="AAPL"></td>
+                <td><input type="number" name="shares" value="10" min="0"></td>
+                <td><input type="number" name="weight" value="40" min="0" step="1" max="100"></td>
+                <td><input type="number" name="price" value="175.50" min="0" step="0.01"></td>
+                <td><button onclick="removeRow(this)">삭제</button></td>
+            </tr>
+            <tr>
+                <td><input type="text" name="ticker" value="MSFT"></td>
+                <td><input type="number" name="shares" value="5" min="0"></td>
+                <td><input type="number" name="weight" value="30" min="0" step="1" max="100"></td>
+                <td><input type="number" name="price" value="400.25" min="0" step="0.01"></td>
+                <td><button onclick="removeRow(this)">삭제</button></td>
+            </tr>
+            <tr>
+                <td><input type="text" name="ticker" value="GOOGL"></td>
+                <td><input type="number" name="shares" value="8" min="0"></td>
+                <td><input type="number" name="weight" value="30" min="0" step="1" max="100"></td>
+                <td><input type="number" name="price" value="150.70" min="0" step="0.01"></td>
+                <td><button onclick="removeRow(this)">삭제</button></td>
+            </tr>
+        </tbody>
+    </table>
+    <button onclick="addRow()">+ 종목 추가</button>
+    
+    <button onclick="calculateRebalance()">리밸런싱 계산하기</button>
+    <button onclick="applyFinalShares()" style="background-color: #8c8cff;">✅ 최종 수량으로 반영하기</button> 
+
+    <div id="results-container">
+        <h2>📊 계산 결과</h2>
+        
+        <p id="total-value"></p>
+        <p id="remaining-cash"></p>
+        <p id="total-assets"></p>
+
+        <table id="results-table">
+            <thead>
+                <tr></tr> 
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+        <p style="font-size: 0.9em; margin-top: 15px; color: #6c757d;">
+            * **잔여 현금**이 마이너스(< $0)가 되지 않도록 **매수 수량**이 조절되었으며, 모든 거래는 **정수 단위(1주)**로 계산되었습니다.
+        </p>
+    </div>
+</div>
+
+<script>
+// JavaScript: 모든 로직 포함 (환율, 콤마, 잔여 현금 방지, 최종 수량 반영)
+
+// --- 전역 변수 설정 ---
+let currentCurrency = 'USD'; // 현재 표시 통화 (USD 또는 KRW)
+let latestCalculatedData = []; // 가장 최근 계산된 최종 수량 데이터를 저장
+
+// --- 통화 포맷팅 함수 ---
+function formatCurrency(amount, currencySymbol, isKRW) {
+    if (isNaN(amount)) return `${currencySymbol}0`;
+    
+    // 원화(KRW)일 경우 소수점을 버리고 정수로 표시하며, toLocaleString()으로 콤마를 넣습니다.
+    if (isKRW) {
+        return `${currencySymbol}${Math.round(amount).toLocaleString('ko-KR')}`;
+    } 
+    // 달러(USD)일 경우 소수점 두 자리까지 표시하고 콤마를 넣습니다.
+    else {
+        return `${currencySymbol}${amount.toFixed(2).toLocaleString('en-US')}`;
+    }
+}
+
+// --- 입력 테이블 관리 함수 ---
+
+/** 테이블에 새로운 입력 행을 추가합니다. */
+function addRow() {
+    const tableBody = document.getElementById('portfolio-inputs');
+    const newRow = tableBody.insertRow();
+    
+    newRow.innerHTML = `
+        <td><input type="text" name="ticker" value=""></td>
+        <td><input type="number" name="shares" value="0" min="0"></td>
+        <td><input type="number" name="weight" value="0" min="0" step="1" max="100"></td>
+        <td><input type="number" name="price" value="0.00" min="0" step="0.01"></td>
+        <td><button onclick="removeRow(this)">삭제</button></td>
+    `;
+    calculateRebalance(); 
+}
+
+/** 해당 버튼이 있는 행을 삭제합니다. */
+function removeRow(button) {
+    const row = button.parentNode.parentNode;
+    row.remove();
+    calculateRebalance();
+}
+
+/** 입력 테이블에서 데이터를 읽어옵니다. */
+function getPortfolioDataFromTable() {
+    const rows = document.getElementById('portfolio-inputs').getElementsByTagName('tr');
+    const data = [];
+    
+    for (let i = 0; i < rows.length; i++) {
+        const inputs = rows[i].getElementsByTagName('input');
+        
+        const ticker = inputs[0].value.trim();
+        const shares = parseInt(inputs[1].value);
+        const weightPercent = parseFloat(inputs[2].value); 
+        const price = parseFloat(inputs[3].value);
+        
+        const weight = weightPercent / 100; 
+
+        if (ticker && !isNaN(shares) && !isNaN(weightPercent) && !isNaN(price) && price > 0) {
+             data.push({ ticker, initialShares: shares, targetWeight: weight, price });
+        } else if (ticker) {
+            alert(`"${ticker}" 종목의 입력 정보가 올바르지 않거나 가격이 0 이하입니다. 확인해 주세요.`);
+            return null;
+        }
+    }
+    
+    if (data.length === 0) {
+        return [];
+    }
+    return data;
+}
+
+// --- 환율 변환 함수 ---
+function setCurrency(currency) {
+    currentCurrency = currency;
+    calculateRebalance();
+}
+
+
+// --- 최종 수량 반영 함수 ---
+function applyFinalShares() {
+    if (latestCalculatedData.length === 0) {
+        alert("먼저 '리밸런싱 계산하기' 버튼을 눌러 계산을 완료해야 합니다.");
+        return;
+    }
+
+    const inputRows = document.getElementById('portfolio-inputs').getElementsByTagName('tr');
+    
+    // 최종 결과 데이터를 입력 필드에 반영
+    for (let i = 0; i < latestCalculatedData.length; i++) {
+        const resultItem = latestCalculatedData[i];
+        
+        // 입력 테이블의 해당 행을 찾고 수량 입력 필드에 최종 수량을 덮어씁니다.
+        if (inputRows[i]) {
+            const inputs = inputRows[i].getElementsByTagName('input');
+            // inputs[1]이 '보유 수량' (name="shares") 필드입니다.
+            // 수량은 콤마 없이 정수로 입력되어야 하므로 toLocaleString('fullwide', {useGrouping:false}) 사용
+            inputs[1].value = resultItem.currentShares.toLocaleString('fullwide', {useGrouping:false}); 
+        }
+    }
+    
+    // 수량이 변경되었으므로 자동으로 재계산 함수를 호출하여 결과를 업데이트합니다.
+    calculateRebalance();
+    alert("✅ 리밸런싱 후 최종 수량이 현재 '보유 수량'으로 반영되었습니다.");
+}
+
+
+// --- 핵심 리밸런싱 계산 로직 ---
+
+function calculateRebalance() {
+    let portfolioData = getPortfolioDataFromTable();
+    if (!portfolioData || portfolioData.length === 0) {
+        // 데이터 없을 때 초기화
+        document.getElementById('total-value').innerHTML = '✅ **리밸런싱 후 포트폴리오 가치:** $0.00';
+        document.getElementById('remaining-cash').innerHTML = '💰 **잔여 현금:** $0.00';
+        document.getElementById('total-assets').innerHTML = '💵 **총 자산 합계 (포트폴리오 + 현금):** $0.00';
+        document.querySelector('#results-table tbody').innerHTML = '';
+        document.querySelector('#results-table thead tr').innerHTML = `
+            <th>티커</th>
+            <th>가격 ($)</th>
+            <th>초기 수량</th>
+            <th>최종 수량</th>
+            <th>최종 비중 (%)</th>
+            <th>목표 비중 (%)</th>
+            <th>리밸런싱 행동</th>
+        `;
+        latestCalculatedData = [];
+        return;
+    }
+
+    const exchangeRateInput = document.getElementById('exchangeRate').value;
+    const exchangeRate = parseFloat(exchangeRateInput) || 1350; 
+
+    // 통화 설정
+    const currencySymbol = (currentCurrency === 'KRW') ? '₩' : '$';
+    const multiplier = (currentCurrency === 'KRW') ? exchangeRate : 1;
+    const isKRW = (currentCurrency === 'KRW');
+    
+    // 목표 비중 합계 검사 및 정규화
+    let weightsSum = portfolioData.reduce((sum, item) => sum + item.targetWeight, 0);
+    if (Math.abs(weightsSum - 1.0) > 0.001) {
+        portfolioData.forEach(item => item.targetWeight /= weightsSum);
+        weightsSum = 1.0;
+    }
+
+    // 2. 초기 가치 계산
+    let totalValue = portfolioData.reduce((sum, item) => sum + (item.initialShares * item.price), 0);
+    
+    // 포트폴리오 데이터 초기화 및 1차 매수/매도 수량 계산
+    portfolioData.forEach(item => {
+        item.currentShares = item.initialShares;
+        item.sharesToTrade = 0;
+        item.targetValue = totalValue * item.targetWeight;
+        item.requiredSharesFloat = item.targetValue / item.price;
+        item.finalTargetShares = Math.round(item.requiredSharesFloat); 
+    });
+    
+    // 3. 1차 정수 단위 매매 및 현금 흐름 계산
+    let initialCash = 0; 
+
+    // A. 매도 종목 처리 (현금 확보)
+    portfolioData.forEach(item => {
+        const sellAmount = item.initialShares - item.finalTargetShares;
+        if (sellAmount > 0) {
+            const actualSellShares = sellAmount; 
+            item.sharesToTrade = -actualSellShares; 
+            item.currentShares -= actualSellShares;
+            initialCash += (actualSellShares * item.price);
+        }
+    });
+
+    let currentCash = initialCash;
+    let requiredBuyCost = 0; 
+
+    // B. 매수 필요 종목 확인
+    let buyCandidates = portfolioData.filter(item => item.finalTargetShares > item.initialShares);
+    
+    buyCandidates.forEach(item => {
+        const buyAmount = item.finalTargetShares - (item.initialShares + item.sharesToTrade);
+        const cost = buyAmount * item.price;
+        requiredBuyCost += cost;
+        item.targetBuyAmount = buyAmount;
+    });
+
+    // 4. 잔여 현금 마이너스 방지 및 매수 조정 (정수 단위)
+    
+    // 잔여 현금이 충분하지 않은 경우
+    if (requiredBuyCost > currentCash) {
+        buyCandidates.sort((a, b) => {
+            const a_diff = a.targetWeight - ((a.currentShares * a.price) / totalValue);
+            const b_diff = b.targetWeight - ((b.currentShares * b.price) / totalValue);
+            return b_diff - a_diff; 
+        });
+
+        // 예산에 맞춰 1주씩 순차적으로 매수 (현금 부족 시 멈춤)
+        for (const item of buyCandidates) {
+            while (item.targetBuyAmount > 0) {
+                if (currentCash >= item.price) {
+                    item.sharesToTrade += 1;
+                    item.currentShares += 1;
+                    currentCash -= item.price;
+                    item.targetBuyAmount -= 1; 
+                } else {
+                    break;
+                }
+            }
+        }
+        
+    } else {
+        // 잔여 현금이 충분한 경우 (모든 목표 매수량을 실행)
+        buyCandidates.forEach(item => {
+            item.sharesToTrade += item.targetBuyAmount;
+            item.currentShares += item.targetBuyAmount;
+            currentCash -= (item.targetBuyAmount * item.price);
+        });
+    }
+
+
+    // 5. 최종 결과 정리 및 출력
+    let finalTotalValue = portfolioData.reduce((sum, item) => sum + (item.currentShares * item.price), 0);
+    
+    // 계산된 최종 결과 데이터를 전역 변수에 저장합니다.
+    latestCalculatedData = portfolioData;
+
+    let totalAssets = finalTotalValue + currentCash;
+
+    // 최종 비중 업데이트
+    portfolioData.forEach(item => {
+        item.finalWeight = (item.currentShares * item.price) / finalTotalValue;
+    });
+
+    // 환율 변환 및 콤마 적용하여 출력
+    const displayTotalValue = finalTotalValue * multiplier;
+    const displayRemainingCash = currentCash * multiplier;
+    const displayTotalAssets = totalAssets * multiplier;
+    
+    document.getElementById('total-value').innerHTML = `✅ **리밸런싱 후 포트폴리오 가치:** ${formatCurrency(displayTotalValue, currencySymbol, isKRW)}`;
+    document.getElementById('remaining-cash').innerHTML = `💰 **잔여 현금:** ${formatCurrency(displayRemainingCash, currencySymbol, isKRW)}`;
+    document.getElementById('total-assets').innerHTML = `💵 **총 자산 합계 (포트폴리오 + 현금):** ${formatCurrency(displayTotalAssets, currencySymbol, isKRW)}`;
+    
+    let tableBodyHTML = '';
+
+    portfolioData.forEach(item => {
+        const tradeAmount = item.sharesToTrade;
+        const actionText = (tradeAmount > 0) ? `**매수** ${tradeAmount}주` :
+                           (tradeAmount < 0) ? `**매도** ${Math.abs(tradeAmount)}주` :
+                           '유지';
+                           
+        const className = (tradeAmount > 0) ? 'buy' :
+                          (tradeAmount < 0) ? 'sell' :
+                          'neutral';
+                          
+        const displayPrice = item.price * multiplier;
+
+        tableBodyHTML += `
+            <tr>
+                <td>${item.ticker}</td>
+                <td>${formatCurrency(displayPrice, currencySymbol, isKRW)}</td>
+                <td>${item.initialShares.toLocaleString()}</td>
+                <td>${item.currentShares.toLocaleString()}</td>
+                <td>${(item.finalWeight * 100).toFixed(2)}%</td>
+                <td>${(item.targetWeight * 100).toFixed(2)}%</td>
+                <td class="${className}">${actionText}</td>
+            </tr>
+        `;
+    });
+
+    // 결과 테이블 업데이트
+    const resultsTableBody = document.querySelector('#results-table tbody');
+    resultsTableBody.innerHTML = tableBodyHTML;
+
+    // 최종 수량 항목 복구 및 헤더 업데이트
+    document.querySelector('#results-table thead tr').innerHTML = `
+        <th>티커</th>
+        <th>가격 (${currencySymbol})</th>
+        <th>초기 수량</th>
+        <th>최종 수량</th> 
+        <th>최종 비중 (%)</th>
+        <th>목표 비중 (%)</th>
+        <th>리밸런싱 행동</th>
+    `;
+}
+
+// 페이지 로드 시 기본값으로 한 번 계산 실행 및 입력 필드에 이벤트 리스너 추가
+window.onload = function() {
+    calculateRebalance();
+    document.getElementById('portfolio-inputs').addEventListener('input', calculateRebalance);
+    document.getElementById('exchangeRate').addEventListener('input', calculateRebalance);
+};
+</script>
+</body>
+</html>
